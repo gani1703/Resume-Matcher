@@ -1,0 +1,3 @@
+Final year BE student in Computer Science. Projects: sentiment analysis with Python,
+scikit-learn and Transformers; a RAG chatbot with FastAPI. Internship: 6 months on NLP.
+Skills: Python, SQL, Git, Docker basics.

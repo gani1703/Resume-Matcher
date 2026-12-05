@@ -1,0 +1,57 @@
+"""Step 5: FastAPI backend.  Run: uvicorn app.api:app --reload  (docs at /docs)"""
+from dataclasses import asdict
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from pydantic import BaseModel
+
+from .embedder import Embedder
+from .parser import clean_text, extract_text
+from .ranker import rank_candidates
+
+app = FastAPI(title="Resume Screening and Job Matching API")
+
+RESUMES: dict = {}   # in-memory store; swap for PostgreSQL + a vector DB later
+_embedder = None
+
+
+def get_embedder() -> Embedder:
+    global _embedder
+    if _embedder is None:
+        _embedder = Embedder()
+    return _embedder
+
+
+class MatchRequest(BaseModel):
+    job_description: str
+    top_k: int = 10
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "resumes": len(RESUMES), "backend": get_embedder().backend}
+
+
+@app.post("/resumes")
+async def upload_resumes(files: list[UploadFile] = File(...)):
+    saved, errors = [], {}
+    for f in files:
+        try:
+            RESUMES[f.filename] = clean_text(extract_text(await f.read(), f.filename))
+            saved.append(f.filename)
+        except Exception as exc:
+            errors[f.filename] = str(exc)
+    return {"saved": saved, "errors": errors, "total": len(RESUMES)}
+
+
+@app.delete("/resumes")
+def clear_resumes():
+    RESUMES.clear()
+    return {"total": 0}
+
+
+@app.post("/match")
+def match(req: MatchRequest):
+    if not RESUMES:
+        raise HTTPException(400, "Upload resumes first via POST /resumes")
+    results = rank_candidates(req.job_description, RESUMES, get_embedder())
+    return [asdict(r) for r in results[: req.top_k]]

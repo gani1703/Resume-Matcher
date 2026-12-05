@@ -1,0 +1,3 @@
+Experienced Machine Learning Engineer with 3 years of experience. B.Tech in Computer Science.
+Built NLP pipelines with Python, PyTorch and Hugging Face for text classification.
+Deployed models using FastAPI and Docker. Tracked experiments with MLflow. Strong SQL and pandas.

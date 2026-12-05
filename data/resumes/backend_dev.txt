@@ -1,0 +1,3 @@
+Backend Developer, 3 years of experience. B.E. in Information Technology.
+Built REST APIs with Django and Flask, PostgreSQL databases, Docker and Kubernetes deployments on AWS.
+Python and Git daily.

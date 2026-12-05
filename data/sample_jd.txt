@@ -1,0 +1,5 @@
+Machine Learning Engineer
+We are looking for an ML Engineer with 2-4 years of experience. You will build NLP models
+using Python, PyTorch and Hugging Face Transformers, write SQL queries for data analysis,
+and deploy services with FastAPI and Docker. Experience with MLflow or MLOps is a plus.
+Bachelor's degree in Computer Science or a related field required.

@@ -1,0 +1,12 @@
+pymupdf
+python-docx
+numpy
+pandas
+scikit-learn
+faiss-cpu
+fastapi
+uvicorn[standard]
+python-multipart
+streamlit
+# Heavy (about 1 GB with PyTorch). The project falls back to TF-IDF if this is missing.
+sentence-transformers
