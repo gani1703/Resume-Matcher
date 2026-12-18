@@ -180,11 +180,16 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 999px;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       background: var(--panel-2);
       border: 1px solid var(--border);
+    }
+    .chip.uploaded {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #bbf7d0;
     }
     .chip.match {
       background: rgba(34, 197, 94, 0.14);
@@ -249,6 +254,11 @@
       background: rgba(79, 140, 255, 0.12);
       border: 1px solid rgba(79, 140, 255, 0.35);
       color: #bfdbfe;
+    }
+    .notice.ok {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.38);
+      color: #bbf7d0;
     }
     .notice.error {
       background: rgba(239, 68, 68, 0.14);
@@ -320,6 +330,7 @@
             <input type="file" id="fileInput" accept=".pdf,.docx,.txt" multiple class="hidden" />
           </div>
           <div class="file-list" id="uploadedList"></div>
+          <div id="uploadStatus" class="notice hidden"></div>
           <div class="btn-row">
             <button type="button" class="btn-danger" id="clearBtn">Clear Uploaded Resumes</button>
           </div>
@@ -348,6 +359,7 @@
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
     const uploadedList = document.getElementById("uploadedList");
+    const uploadStatus = document.getElementById("uploadStatus");
     const clearBtn = document.getElementById("clearBtn");
     const jdInput = document.getElementById("jdInput");
     const rankBtn = document.getElementById("rankBtn");
@@ -370,58 +382,167 @@
       });
     });
 
-    // If opened directly from disk (file://), default to local FastAPI port 8000.
     if (window.location.protocol === "file:") {
       apiInput.value = "http://127.0.0.1:8000";
     }
 
     let backendOnline = false;
-    let localTxtResumes = {};
+    let healthPromise = null;
+    let localResumes = {};
     let lastResults = [];
 
     function baseUrl() {
       return apiInput.value.trim().replace(/\/+$/, "");
     }
 
+    function showNotice(el, msg, kind = "info") {
+      el.textContent = msg;
+      el.className = kind === "error" ? "notice error" : (kind === "ok" ? "notice ok" : "notice");
+      el.classList.remove("hidden");
+    }
+
+    function hideNotice(el) {
+      el.classList.add("hidden");
+    }
+
     function showMessage(msg, isError = false) {
-      messageBox.textContent = msg;
-      messageBox.className = isError ? "notice error" : "notice";
-      messageBox.classList.remove("hidden");
-    }
-
-    function hideMessage() {
-      messageBox.classList.add("hidden");
-    }
-
-    async function checkHealth() {
-      try {
-        const res = await fetch(`${baseUrl()}/health`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        backendOnline = true;
-        statusDot.classList.add("ok");
-        statusText.textContent = `API Online · Backend: ${data.backend} · ${data.resumes} resume(s)`;
-      } catch (err) {
-        backendOnline = false;
-        statusDot.classList.remove("ok");
-        statusText.textContent = "API Offline · Browser TXT Demo Mode";
-      }
+      showNotice(messageBox, msg, isError ? "error" : "info");
     }
 
     function renderUploadedChips(names) {
       uploadedList.innerHTML = "";
       names.forEach((name) => {
         const span = document.createElement("span");
-        span.className = "chip";
-        span.textContent = name;
+        span.className = "chip uploaded";
+        span.textContent = `✓ ${name}`;
         uploadedList.appendChild(span);
       });
+    }
+
+    async function checkHealth() {
+      const task = (async () => {
+        try {
+          const res = await fetch(`${baseUrl()}/health`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          backendOnline = true;
+          statusDot.classList.add("ok");
+          statusText.textContent = `API Online · Backend: ${data.backend} · ${data.resumes} resume(s)`;
+          if (Array.isArray(data.names) && data.names.length) {
+            renderUploadedChips(data.names);
+          }
+        } catch (err) {
+          backendOnline = false;
+          statusDot.classList.remove("ok");
+          statusText.textContent = "Browser Mode (PDF / DOCX / TXT)";
+        }
+      })();
+      healthPromise = task;
+      return task;
+    }
+
+    // Pure-JS DOCX extractor (reads ZIP Central Directory + DecompressionStream deflate-raw)
+    async function extractDocxInBrowser(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      const bytes = new Uint8Array(arrayBuffer);
+
+      // Locate End of Central Directory (0x06054b50)
+      let eocd = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+          eocd = i;
+          break;
+        }
+      }
+      if (eocd < 0) throw new Error("Invalid DOCX archive");
+
+      const cdOffset = view.getUint32(eocd + 16, true);
+      const cdCount = view.getUint16(eocd + 10, true);
+      let pos = cdOffset;
+
+      for (let i = 0; i < cdCount && pos + 46 <= bytes.length; i++) {
+        if (view.getUint32(pos, true) !== 0x02014b50) break;
+        const compression = view.getUint16(pos + 10, true);
+        const compSize = view.getUint32(pos + 20, true);
+        const nameLen = view.getUint16(pos + 28, true);
+        const extraLen = view.getUint16(pos + 30, true);
+        const commentLen = view.getUint16(pos + 32, true);
+        const localOffset = view.getUint32(pos + 42, true);
+        const name = new TextDecoder().decode(bytes.slice(pos + 46, pos + 46 + nameLen));
+
+        if (name === "word/document.xml") {
+          const lNameLen = view.getUint16(localOffset + 26, true);
+          const lExtraLen = view.getUint16(localOffset + 28, true);
+          const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+          let xmlBytes = bytes.slice(dataStart, dataStart + compSize);
+          if (compression === 8 && typeof DecompressionStream !== "undefined") {
+            const ds = new DecompressionStream("deflate-raw");
+            const stream = new Blob([xmlBytes]).stream().pipeThrough(ds);
+            xmlBytes = new Uint8Array(await new Response(stream).arrayBuffer());
+          }
+          const xmlText = new TextDecoder("utf-8").decode(xmlBytes);
+          const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+          const nodes = Array.from(doc.getElementsByTagName("w:t"));
+          const text = nodes.map((n) => n.textContent || "").join(" ").replace(/\s+/g, " ").trim();
+          if (text) return text;
+        }
+        pos += 46 + nameLen + extraLen + commentLen;
+      }
+      throw new Error("Could not extract word/document.xml from DOCX");
+    }
+
+    let pdfJsReady = null;
+    function loadPdfJs() {
+      if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+      if (pdfJsReady) return pdfJsReady;
+      pdfJsReady = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        s.onload = () => {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+          resolve(window.pdfjsLib);
+        };
+        s.onerror = () => reject(new Error("PDF.js could not be loaded (connect FastAPI backend or check internet)"));
+        document.head.appendChild(s);
+      });
+      return pdfJsReady;
+    }
+
+    async function extractPdfInBrowser(arrayBuffer) {
+      const pdfjs = await loadPdfJs();
+      const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+      const pages = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        pages.push(content.items.map((it) => it.str).join(" "));
+      }
+      return pages.join("\n").trim();
+    }
+
+    async function parseFileInBrowser(file) {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".txt")) {
+        return (await file.text()).trim();
+      }
+      if (lower.endsWith(".docx")) {
+        return await extractDocxInBrowser(await file.arrayBuffer());
+      }
+      if (lower.endsWith(".pdf")) {
+        return await extractPdfInBrowser(await file.arrayBuffer());
+      }
+      throw new Error("Unsupported file type (use .pdf, .docx, or .txt)");
     }
 
     async function handleFiles(fileList) {
       const files = Array.from(fileList);
       if (!files.length) return;
-      hideMessage();
+
+      hideNotice(messageBox);
+      showNotice(uploadStatus, `Uploading ${files.length} file(s)…`, "info");
+
+      if (healthPromise) await healthPromise;
 
       if (backendOnline) {
         const form = new FormData();
@@ -430,24 +551,42 @@
           const res = await fetch(`${baseUrl()}/resumes`, { method: "POST", body: form });
           const data = await res.json();
           if (!res.ok) throw new Error(data.detail || "Upload failed");
-          renderUploadedChips(data.saved || []);
-          const errCount = Object.keys(data.errors || {}).length;
-          showMessage(`Uploaded ${data.saved.length} file(s). Total stored: ${data.total}.${errCount ? " Some files failed." : ""}`);
+          const names = data.all_resumes || data.saved || [];
+          renderUploadedChips(names);
+          const errs = Object.entries(data.errors || {});
+          const msg = `Uploaded ${(data.saved || []).length} file(s). Total ready: ${data.total}.` +
+            (errs.length ? ` Errors: ${errs.map(([k, v]) => `${k} (${v})`).join(", ")}` : "");
+          showNotice(uploadStatus, msg, errs.length ? "error" : "ok");
           await checkHealth();
+          fileInput.value = "";
           return;
         } catch (err) {
-          showMessage(`API upload failed (${err.message}). Falling back to browser TXT preview.`, true);
+          backendOnline = false;
         }
       }
 
-      // Standalone static-host fallback for .txt files
+      // Browser-side parsing fallback (works on GitHub Pages / static hosts without FastAPI)
+      const errors = [];
+      let loadedCount = 0;
       for (const f of files) {
-        if (f.name.toLowerCase().endsWith(".txt")) {
-          localTxtResumes[f.name] = await f.text();
+        try {
+          const text = await parseFileInBrowser(f);
+          if (!text) throw new Error("Empty text extracted");
+          localResumes[f.name] = text;
+          loadedCount++;
+        } catch (err) {
+          errors.push(`${f.name}: ${err.message}`);
         }
       }
-      renderUploadedChips(Object.keys(localTxtResumes));
-      showMessage(`Loaded ${Object.keys(localTxtResumes).length} TXT resume(s) in browser mode (start FastAPI for PDF/DOCX + SBERT).`);
+
+      const names = Object.keys(localResumes);
+      renderUploadedChips(names);
+      if (errors.length) {
+        showNotice(uploadStatus, `Loaded ${loadedCount} file(s). Failed: ${errors.join("; ")}`, "error");
+      } else {
+        showNotice(uploadStatus, `Uploaded & parsed ${loadedCount} file(s) in browser mode. Total ready: ${names.length}.`, "ok");
+      }
+      fileInput.value = "";
     }
 
     dropzone.addEventListener("click", () => fileInput.click());
@@ -461,18 +600,21 @@
     });
 
     clearBtn.addEventListener("click", async () => {
-      localTxtResumes = {};
+      localResumes = {};
+      fileInput.value = "";
       uploadedList.innerHTML = "";
       resultsContainer.innerHTML = "";
       exportBtn.classList.add("hidden");
+      hideNotice(messageBox);
       if (backendOnline) {
         await fetch(`${baseUrl()}/resumes`, { method: "DELETE" });
         await checkHealth();
       }
-      showMessage("Cleared stored resumes.");
+      showNotice(uploadStatus, "Cleared uploaded resumes.", "info");
     });
 
     sampleBtn.addEventListener("click", async () => {
+      if (healthPromise) await healthPromise;
       jdInput.value =
         "Machine Learning Engineer\n" +
         "We are looking for an ML Engineer with 2-4 years of experience. You will build NLP models " +
@@ -496,21 +638,30 @@
         Object.entries(samples).forEach(([name, text]) => {
           form.append("files", new File([text], name, { type: "text/plain" }));
         });
-        await fetch(`${baseUrl()}/resumes`, { method: "POST", body: form });
-        renderUploadedChips(Object.keys(samples));
+        const res = await fetch(`${baseUrl()}/resumes`, { method: "POST", body: form });
+        const data = await res.json();
+        renderUploadedChips(data.all_resumes || Object.keys(samples));
         await checkHealth();
       } else {
-        localTxtResumes = samples;
-        renderUploadedChips(Object.keys(samples));
+        localResumes = { ...localResumes, ...samples };
+        renderUploadedChips(Object.keys(localResumes));
       }
-      showMessage("Loaded sample Job Description and 3 sample resumes. Click 'Rank Candidates'.");
+      showNotice(uploadStatus, "3 demo resumes uploaded and ready.", "ok");
+      showMessage("Loaded sample Job Description and demo resumes. Click 'Rank Candidates'.");
     });
 
     function browserFallbackRank(jdText, resumesMap, weights) {
       const tokenize = (t) => new Set((t.toLowerCase().match(/[a-z0-9+#.]{2,}/g) || []));
       const jdTokens = tokenize(jdText);
-      const knownSkills = ["python", "pytorch", "transformers", "fastapi", "docker", "sql", "pandas", "scikit-learn", "nlp", "react", "javascript"];
-      const jdSkills = knownSkills.filter((s) => jdText.toLowerCase().includes(s));
+      const knownSkills = [
+        "python", "java", "javascript", "typescript", "c++", "sql", "postgresql", "mysql",
+        "mongodb", "machine learning", "deep learning", "nlp", "pytorch", "tensorflow",
+        "scikit-learn", "pandas", "numpy", "transformers", "fastapi", "flask", "django",
+        "react", "node.js", "docker", "kubernetes", "aws", "azure", "gcp", "git", "spark",
+        "airflow", "dbt", "snowflake", "tableau", "power bi", "mlops", "llm", "rag"
+      ];
+      const jdLower = jdText.toLowerCase();
+      const jdSkills = knownSkills.filter((s) => jdLower.includes(s));
 
       return Object.entries(resumesMap).map(([name, text]) => {
         const lower = text.toLowerCase();
@@ -521,10 +672,12 @@
         const matched = jdSkills.filter((s) => lower.includes(s));
         const missing = jdSkills.filter((s) => !lower.includes(s));
         const sk = jdSkills.length ? matched.length / jdSkills.length : 0;
-        const yrsMatch = lower.match(/(\d+)\s*\+?\s*years?/);
-        const years = yrsMatch ? Number(yrsMatch[1]) : 0;
-        const exp = years > 0 ? Math.min(years / 2, 1) : (lower.includes("internship") || lower.includes("project") ? 0.3 : 0);
-        const edu = lower.includes("b.tech") || lower.includes("b.e") || lower.includes("bachelor") ? 1 : 0.5;
+        const yrsMatches = Array.from(lower.matchAll(/(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/g)).map((m) => Number(m[1])).filter((n) => n <= 40);
+        const years = yrsMatches.length ? Math.max(...yrsMatches) : 0;
+        const jdYrsMatch = jdLower.match(/(\d+(?:\.\d+)?)\s*(?:-|to)?\s*\d*\s*\+?\s*(?:years?|yrs?)/);
+        const reqYrs = jdYrsMatch ? Number(jdYrsMatch[1]) : 0;
+        const exp = reqYrs <= 0 ? 1 : (years > 0 ? Math.min(years / reqYrs, 1) : (lower.includes("internship") || lower.includes("project") ? 0.3 : 0));
+        const edu = (lower.includes("phd") || lower.includes("master") || lower.includes("m.tech") || lower.includes("b.tech") || lower.includes("b.e") || lower.includes("bachelor")) ? 1 : (lower.includes("diploma") ? 0.5 : 0);
         const totalW = (weights.semantic + weights.skills + weights.experience + weights.education) || 1;
         const score = 100 * (weights.semantic * sem + weights.skills * sk + weights.experience * exp + weights.education * edu) / totalW;
         return {
@@ -578,12 +731,13 @@
     }
 
     rankBtn.addEventListener("click", async () => {
+      if (healthPromise) await healthPromise;
       const jd = jdInput.value.trim();
       if (!jd) {
         showMessage("Please enter a Job Description first.", true);
         return;
       }
-      hideMessage();
+      hideNotice(messageBox);
 
       const weights = {
         semantic: Number(document.getElementById("wSemantic").value),
@@ -610,11 +764,11 @@
         }
       }
 
-      if (!Object.keys(localTxtResumes).length) {
-        showMessage("Upload TXT resumes or click 'Load Sample JD & Demo Resumes' first.", true);
+      if (!Object.keys(localResumes).length) {
+        showMessage("Upload resumes above or click 'Load Sample JD & Demo Resumes' first.", true);
         return;
       }
-      renderResults(browserFallbackRank(jd, localTxtResumes, weights).slice(0, topK));
+      renderResults(browserFallbackRank(jd, localResumes, weights).slice(0, topK));
     });
 
     exportBtn.addEventListener("click", () => {

@@ -83,7 +83,12 @@ def test_upload_pdf_and_docx_then_match():
     upload_data = upload_resp.json()
     assert upload_data["errors"] == {}
     assert set(upload_data["saved"]) == {"ml_candidate.pdf", "web_candidate.docx"}
+    assert set(upload_data["all_resumes"]) == {"ml_candidate.pdf", "web_candidate.docx"}
     assert upload_data["total"] == 2
+
+    list_resp = client.get("/resumes")
+    assert list_resp.status_code == 200
+    assert list_resp.json()["total"] == 2
 
     match_resp = client.post(
         "/match",

@@ -47,7 +47,17 @@ def root():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "resumes": len(RESUMES), "backend": get_embedder().backend}
+    return {
+        "status": "ok",
+        "resumes": len(RESUMES),
+        "names": list(RESUMES.keys()),
+        "backend": get_embedder().backend,
+    }
+
+
+@app.get("/resumes")
+def list_resumes():
+    return {"resumes": list(RESUMES.keys()), "total": len(RESUMES)}
 
 
 @app.post("/resumes")
@@ -59,7 +69,12 @@ async def upload_resumes(files: list[UploadFile] = File(...)):
             saved.append(f.filename)
         except Exception as exc:
             errors[f.filename] = str(exc)
-    return {"saved": saved, "errors": errors, "total": len(RESUMES)}
+    return {
+        "saved": saved,
+        "errors": errors,
+        "total": len(RESUMES),
+        "all_resumes": list(RESUMES.keys()),
+    }
 
 
 @app.delete("/resumes")
