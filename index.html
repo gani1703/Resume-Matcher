@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Screening &amp; Job Matching System</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #19233d;
+      --border: #263354;
+      --text: #e8eefc;
+      --muted: #9aa9cc;
+      --accent: #4f8cff;
+      --accent-2: #7c5cff;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #182348 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.ok { background: var(--ok); }
+    .grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input[type="text"], input[type="number"], textarea {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 0.92rem;
+    }
+    textarea {
+      min-height: 150px;
+      resize: vertical;
+    }
+    .slider-row {
+      margin-bottom: 12px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      margin-bottom: 4px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      background: rgba(25, 35, 61, 0.55);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone.drag {
+      border-color: var(--accent);
+      background: rgba(79, 140, 255, 0.12);
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s, opacity 0.15s;
+    }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+    }
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    .file-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .chip.match {
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.38);
+      color: #86efac;
+    }
+    .chip.miss {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+    .results {
+      margin-top: 20px;
+      display: grid;
+      gap: 14px;
+    }
+    .result-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .result-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .score-badge {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+    .metric {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+    }
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+    .metric strong { font-size: 1rem; }
+    .notice {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      background: rgba(79, 140, 255, 0.12);
+      border: 1px solid rgba(79, 140, 255, 0.35);
+      color: #bfdbfe;
+    }
+    .notice.error {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Resume Screening &amp; Job Matching</h1>
+        <p class="subtitle">
+          Parse PDF / DOCX / TXT resumes · Anonymise PII · Hybrid ranking (SBERT + FAISS / TF-IDF + Skills + Experience + Education)
+        </p>
+      </div>
+      <div class="status-pill" id="statusPill">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Checking API…</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Sidebar -->
+      <aside class="card">
+        <h2>Configuration</h2>
+        <div class="slider-row">
+          <label for="apiUrl">FastAPI Backend URL (blank = same origin)</label>
+          <input type="text" id="apiUrl" placeholder="http://127.0.0.1:8000" />
+        </div>
+        <div class="btn-row" style="margin-top: 6px; margin-bottom: 16px;">
+          <button type="button" class="btn-secondary" id="checkHealthBtn">Check Backend</button>
+        </div>
+
+        <h2>Score Weights</h2>
+        <div class="slider-row">
+          <div class="slider-head"><span>Semantic</span><strong id="wSemanticVal">0.45</strong></div>
+          <input type="range" id="wSemantic" min="0" max="1" step="0.05" value="0.45" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Skills</span><strong id="wSkillsVal">0.35</strong></div>
+          <input type="range" id="wSkills" min="0" max="1" step="0.05" value="0.35" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Experience</span><strong id="wExpVal">0.10</strong></div>
+          <input type="range" id="wExp" min="0" max="1" step="0.05" value="0.10" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Education</span><strong id="wEduVal">0.10</strong></div>
+          <input type="range" id="wEdu" min="0" max="1" step="0.05" value="0.10" />
+        </div>
+        <div class="slider-row">
+          <label for="topK">Top K Results</label>
+          <input type="number" id="topK" min="1" max="50" value="10" />
+        </div>
+      </aside>
+
+      <!-- Main content -->
+      <main>
+        <section class="card" style="margin-bottom: 20px;">
+          <h2>1. Upload Resumes (PDF, DOCX, TXT)</h2>
+          <div class="dropzone" id="dropzone">
+            <p style="margin: 0 0 6px; font-weight: 600;">Drop resume files here or click to browse</p>
+            <p style="margin: 0; color: var(--muted); font-size: 0.84rem;">
+              Supports <code>.pdf</code>, <code>.docx</code>, and <code>.txt</code>. Emails &amp; phone numbers are masked automatically.
+            </p>
+            <input type="file" id="fileInput" accept=".pdf,.docx,.txt" multiple class="hidden" />
+          </div>
+          <div class="file-list" id="uploadedList"></div>
+          <div class="btn-row">
+            <button type="button" class="btn-danger" id="clearBtn">Clear Uploaded Resumes</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>2. Job Description &amp; Matching</h2>
+          <textarea id="jdInput" placeholder="Paste the job description here (required skills, years of experience, degree)…"></textarea>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" id="rankBtn">Rank Candidates</button>
+            <button type="button" class="btn-secondary" id="sampleBtn">Load Sample JD &amp; Demo Resumes</button>
+            <button type="button" class="btn-secondary hidden" id="exportBtn">Download CSV</button>
+          </div>
+          <div id="messageBox" class="notice hidden"></div>
+        </section>
+
+        <section class="results" id="resultsContainer"></section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const apiInput = document.getElementById("apiUrl");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const uploadedList = document.getElementById("uploadedList");
+    const clearBtn = document.getElementById("clearBtn");
+    const jdInput = document.getElementById("jdInput");
+    const rankBtn = document.getElementById("rankBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const checkHealthBtn = document.getElementById("checkHealthBtn");
+    const messageBox = document.getElementById("messageBox");
+    const resultsContainer = document.getElementById("resultsContainer");
+
+    const sliders = [
+      ["wSemantic", "wSemanticVal"],
+      ["wSkills", "wSkillsVal"],
+      ["wExp", "wExpVal"],
+      ["wEdu", "wEduVal"],
+    ];
+    sliders.forEach(([id, valId]) => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", () => {
+        document.getElementById(valId).textContent = Number(el.value).toFixed(2);
+      });
+    });
+
+    // If opened directly from disk (file://), default to local FastAPI port 8000.
+    if (window.location.protocol === "file:") {
+      apiInput.value = "http://127.0.0.1:8000";
+    }
+
+    let backendOnline = false;
+    let localTxtResumes = {};
+    let lastResults = [];
+
+    function baseUrl() {
+      return apiInput.value.trim().replace(/\/+$/, "");
+    }
+
+    function showMessage(msg, isError = false) {
+      messageBox.textContent = msg;
+      messageBox.className = isError ? "notice error" : "notice";
+      messageBox.classList.remove("hidden");
+    }
+
+    function hideMessage() {
+      messageBox.classList.add("hidden");
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${baseUrl()}/health`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        backendOnline = true;
+        statusDot.classList.add("ok");
+        statusText.textContent = `API Online · Backend: ${data.backend} · ${data.resumes} resume(s)`;
+      } catch (err) {
+        backendOnline = false;
+        statusDot.classList.remove("ok");
+        statusText.textContent = "API Offline · Browser TXT Demo Mode";
+      }
+    }
+
+    function renderUploadedChips(names) {
+      uploadedList.innerHTML = "";
+      names.forEach((name) => {
+        const span = document.createElement("span");
+        span.className = "chip";
+        span.textContent = name;
+        uploadedList.appendChild(span);
+      });
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+      hideMessage();
+
+      if (backendOnline) {
+        const form = new FormData();
+        files.forEach((f) => form.append("files", f));
+        try {
+          const res = await fetch(`${baseUrl()}/resumes`, { method: "POST", body: form });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Upload failed");
+          renderUploadedChips(data.saved || []);
+          const errCount = Object.keys(data.errors || {}).length;
+          showMessage(`Uploaded ${data.saved.length} file(s). Total stored: ${data.total}.${errCount ? " Some files failed." : ""}`);
+          await checkHealth();
+          return;
+        } catch (err) {
+          showMessage(`API upload failed (${err.message}). Falling back to browser TXT preview.`, true);
+        }
+      }
+
+      // Standalone static-host fallback for .txt files
+      for (const f of files) {
+        if (f.name.toLowerCase().endsWith(".txt")) {
+          localTxtResumes[f.name] = await f.text();
+        }
+      }
+      renderUploadedChips(Object.keys(localTxtResumes));
+      showMessage(`Loaded ${Object.keys(localTxtResumes).length} TXT resume(s) in browser mode (start FastAPI for PDF/DOCX + SBERT).`);
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => handleFiles(e.target.files));
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("drag"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("drag");
+      handleFiles(e.dataTransfer.files);
+    });
+
+    clearBtn.addEventListener("click", async () => {
+      localTxtResumes = {};
+      uploadedList.innerHTML = "";
+      resultsContainer.innerHTML = "";
+      exportBtn.classList.add("hidden");
+      if (backendOnline) {
+        await fetch(`${baseUrl()}/resumes`, { method: "DELETE" });
+        await checkHealth();
+      }
+      showMessage("Cleared stored resumes.");
+    });
+
+    sampleBtn.addEventListener("click", async () => {
+      jdInput.value =
+        "Machine Learning Engineer\n" +
+        "We are looking for an ML Engineer with 2-4 years of experience. You will build NLP models " +
+        "using Python, PyTorch and Hugging Face Transformers, write SQL queries for data analysis, " +
+        "and deploy services with FastAPI and Docker. Bachelor's degree in Computer Science required.";
+
+      const samples = {
+        "ml_engineer.txt":
+          "Experienced Machine Learning Engineer with 3 years of experience. B.Tech in Computer Science.\n" +
+          "EXPERIENCE\nBuilt NLP pipelines with Python, PyTorch and Hugging Face Transformers. Deployed with FastAPI and Docker. Strong SQL and pandas.",
+        "nlp_fresher.txt":
+          "Final year BE student in Computer Science.\nPROJECTS\nSentiment analysis with Python, scikit-learn and Transformers; RAG chatbot with FastAPI.\n" +
+          "Internship: 6 months on NLP. Skills: Python, SQL, Git, Docker.",
+        "web_developer.txt":
+          "Frontend Web Developer with 2 years of experience. Diploma in Web Design.\n" +
+          "JavaScript, React, CSS and HTML. Built responsive e-commerce sites.",
+      };
+
+      if (backendOnline) {
+        const form = new FormData();
+        Object.entries(samples).forEach(([name, text]) => {
+          form.append("files", new File([text], name, { type: "text/plain" }));
+        });
+        await fetch(`${baseUrl()}/resumes`, { method: "POST", body: form });
+        renderUploadedChips(Object.keys(samples));
+        await checkHealth();
+      } else {
+        localTxtResumes = samples;
+        renderUploadedChips(Object.keys(samples));
+      }
+      showMessage("Loaded sample Job Description and 3 sample resumes. Click 'Rank Candidates'.");
+    });
+
+    function browserFallbackRank(jdText, resumesMap, weights) {
+      const tokenize = (t) => new Set((t.toLowerCase().match(/[a-z0-9+#.]{2,}/g) || []));
+      const jdTokens = tokenize(jdText);
+      const knownSkills = ["python", "pytorch", "transformers", "fastapi", "docker", "sql", "pandas", "scikit-learn", "nlp", "react", "javascript"];
+      const jdSkills = knownSkills.filter((s) => jdText.toLowerCase().includes(s));
+
+      return Object.entries(resumesMap).map(([name, text]) => {
+        const lower = text.toLowerCase();
+        const rTokens = tokenize(text);
+        let overlap = 0;
+        jdTokens.forEach((tok) => { if (rTokens.has(tok)) overlap++; });
+        const sem = jdTokens.size ? overlap / Math.sqrt(jdTokens.size * Math.max(rTokens.size, 1)) : 0;
+        const matched = jdSkills.filter((s) => lower.includes(s));
+        const missing = jdSkills.filter((s) => !lower.includes(s));
+        const sk = jdSkills.length ? matched.length / jdSkills.length : 0;
+        const yrsMatch = lower.match(/(\d+)\s*\+?\s*years?/);
+        const years = yrsMatch ? Number(yrsMatch[1]) : 0;
+        const exp = years > 0 ? Math.min(years / 2, 1) : (lower.includes("internship") || lower.includes("project") ? 0.3 : 0);
+        const edu = lower.includes("b.tech") || lower.includes("b.e") || lower.includes("bachelor") ? 1 : 0.5;
+        const totalW = (weights.semantic + weights.skills + weights.experience + weights.education) || 1;
+        const score = 100 * (weights.semantic * sem + weights.skills * sk + weights.experience * exp + weights.education * edu) / totalW;
+        return {
+          name,
+          score: Number(score.toFixed(1)),
+          semantic: Number(sem.toFixed(3)),
+          skills: Number(sk.toFixed(3)),
+          experience: Number(exp.toFixed(3)),
+          education: Number(edu.toFixed(3)),
+          years,
+          matched_skills: matched,
+          missing_skills: missing,
+        };
+      }).sort((a, b) => b.score - a.score);
+    }
+
+    function renderResults(results) {
+      lastResults = results;
+      resultsContainer.innerHTML = "";
+      if (!results.length) {
+        exportBtn.classList.add("hidden");
+        return;
+      }
+      exportBtn.classList.remove("hidden");
+
+      results.forEach((r, idx) => {
+        const card = document.createElement("div");
+        card.className = "result-card";
+        const matchedHtml = (r.matched_skills || []).map((s) => `<span class="chip match">${s}</span>`).join("") || "<span style='color:var(--muted)'>none</span>";
+        const missingHtml = (r.missing_skills || []).map((s) => `<span class="chip miss">${s}</span>`).join("") || "<span style='color:var(--muted)'>none</span>";
+
+        card.innerHTML = `
+          <div class="result-head">
+            <div>
+              <strong>#${idx + 1} · ${r.name}</strong>
+              <div style="color: var(--muted); font-size: 0.83rem;">Experience detected: ${r.years} yr(s)</div>
+            </div>
+            <div class="score-badge">${r.score} / 100</div>
+          </div>
+          <div class="metrics">
+            <div class="metric"><span>Semantic</span><strong>${r.semantic}</strong></div>
+            <div class="metric"><span>Skills</span><strong>${r.skills}</strong></div>
+            <div class="metric"><span>Experience</span><strong>${r.experience}</strong></div>
+            <div class="metric"><span>Education</span><strong>${r.education}</strong></div>
+          </div>
+          <div style="margin-bottom: 6px; font-size: 0.84rem;"><strong>Matched:</strong> <span class="file-list" style="display:inline-flex;margin-top:0;">${matchedHtml}</span></div>
+          <div style="font-size: 0.84rem;"><strong>Missing:</strong> <span class="file-list" style="display:inline-flex;margin-top:0;">${missingHtml}</span></div>
+        `;
+        resultsContainer.appendChild(card);
+      });
+    }
+
+    rankBtn.addEventListener("click", async () => {
+      const jd = jdInput.value.trim();
+      if (!jd) {
+        showMessage("Please enter a Job Description first.", true);
+        return;
+      }
+      hideMessage();
+
+      const weights = {
+        semantic: Number(document.getElementById("wSemantic").value),
+        skills: Number(document.getElementById("wSkills").value),
+        experience: Number(document.getElementById("wExp").value),
+        education: Number(document.getElementById("wEdu").value),
+      };
+      const topK = Number(document.getElementById("topK").value) || 10;
+
+      if (backendOnline) {
+        try {
+          const res = await fetch(`${baseUrl()}/match`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ job_description: jd, top_k: topK, weights }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Matching failed");
+          renderResults(data);
+          return;
+        } catch (err) {
+          showMessage(err.message, true);
+          return;
+        }
+      }
+
+      if (!Object.keys(localTxtResumes).length) {
+        showMessage("Upload TXT resumes or click 'Load Sample JD & Demo Resumes' first.", true);
+        return;
+      }
+      renderResults(browserFallbackRank(jd, localTxtResumes, weights).slice(0, topK));
+    });
+
+    exportBtn.addEventListener("click", () => {
+      if (!lastResults.length) return;
+      const headers = ["Rank", "Candidate", "Score", "Semantic", "Skills", "Experience", "Education", "Years", "MatchedSkills"];
+      const rows = lastResults.map((r, i) => [
+        i + 1,
+        `"${r.name}"`,
+        r.score,
+        r.semantic,
+        r.skills,
+        r.experience,
+        r.education,
+        r.years,
+        `"${(r.matched_skills || []).join("; ")}"`,
+      ].join(","));
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "resume_ranking_results.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    checkHealthBtn.addEventListener("click", checkHealth);
+    checkHealth();
+  </script>
+</body>
+</html>

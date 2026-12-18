@@ -35,6 +35,14 @@ def _make_docx_bytes(text: str) -> bytes:
     return buf.getvalue()
 
 
+def test_root_serves_html():
+    client = TestClient(api.app)
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers.get("content-type", "")
+    assert "Resume Screening" in resp.text
+
+
 def test_health_endpoint():
     client = TestClient(api.app)
     resp = client.get("/health")
@@ -85,6 +93,7 @@ def test_upload_pdf_and_docx_then_match():
                 "PyTorch, Transformers, FastAPI, and Docker. Bachelor's degree required."
             ),
             "top_k": 5,
+            "weights": {"semantic": 0.4, "skills": 0.4, "experience": 0.1, "education": 0.1},
         },
     )
     assert match_resp.status_code == 200
